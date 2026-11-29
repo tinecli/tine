@@ -31,7 +31,7 @@ jobs:
           api=https://api.cloudflare.com/client/v4
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           zone=$(curl -fsS -H "$auth" "$api/zones?name=tinecli.com" | jq -r '.result[0].id')
-          count=$(curl -fsS -H "$auth" "$api/zones/$zone/dns_records?name=tinecli.com" | jq '.result | length')
+          count=$(curl -fsS -H "$auth" "$api/zones/$zone/dns_records?name=tinecli.com&type=A" | jq '.result | length')
           [ "$count" = "0" ] || exit 0
           for ip in 185.199.108.153 185.199.109.153 185.199.110.153 185.199.111.153; do
             curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" "$api/zones/$zone/dns_records" \
