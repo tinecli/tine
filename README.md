@@ -8,7 +8,7 @@
 
 Subcommands, flags and arguments for 700+ command-line tools, in a panel at your cursor.
 
-[Download](https://github.com/tinecli/tine/releases/latest) · [Install with Homebrew](#install) · Requires macOS 26 and zsh
+[Website](https://tinecli.com) · [Download](https://github.com/tinecli/tine/releases/latest) · [Install with Homebrew](#install) · Requires macOS 26 and zsh
 
 </div>
 
