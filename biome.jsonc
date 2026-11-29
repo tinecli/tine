@@ -17,6 +17,8 @@
       // Hand-written JavaScriptCore shims: the `function` expressions there are
       // constructors (`new TextEncoder()`), which useArrowFunction would break.
       "!app/engine/shims.js",
+      // The website runs in browsers, not JavaScriptCore.
+      "!site",
       // Logo/icon assets, not accessible content.
       "!**/*.svg"
     ]
