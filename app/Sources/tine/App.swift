@@ -2,8 +2,16 @@ import AppKit
 import Combine
 import SwiftUI
 
+/// Apart from AppState, which publishes on every keystroke and would re-evaluate the app's scenes each time.
+@Observable
+final class SceneState {
+    var showsMenuBarIcon = true
+    var dashboardRequests = 0
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let state = AppState()
+    let scenes = SceneState()
     private var cancellables = Set<AnyCancellable>()
     @MainActor let specInstaller = SpecInstaller()
     @MainActor let appUpdater = AppUpdater()
@@ -42,8 +50,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TineLog.removeLegacyTemporaryLog()
         TineLog.reset()
         Self.installShellIntegration()
+        state.$config.map(\.showMenuBarIcon).removeDuplicates()
+            .sink { [scenes] in scenes.showsMenuBarIcon = $0 }
+            .store(in: &cancellables)
         if state.config.openWindowAtStart {
-            // Must stay deferred — calling before MenuBarExtra's bridge is mounted drops the open.
+            // Must stay deferred, or the request lands before the scenes observe it and is dropped.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.openDashboard() }
         }
         let panel = SuggestionPanel(state: state)
@@ -499,7 +510,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func openDashboard() {
-        NotificationCenter.default.post(name: .tineOpenDashboard, object: nil)
+        scenes.dashboardRequests += 1
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -514,14 +525,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-extension Notification.Name {
-    /// AppKit has no API to open a SwiftUI scene window directly — this is the only bridge to it.
-    static let tineOpenDashboard = Notification.Name("tine.openDashboard")
-}
-
 @main
 struct TineApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @Environment(\.openWindow) private var openWindow
     static let dashboardID = "dashboard"
 
     var body: some Scene {
@@ -540,9 +547,10 @@ struct TineApp: App {
         }
         .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)
+        .onChange(of: delegate.scenes.dashboardRequests) { openWindow(id: Self.dashboardID) }
 
         MenuBarExtra(isInserted: Binding(
-            get: { delegate.state.config.showMenuBarIcon },
+            get: { delegate.scenes.showsMenuBarIcon },
             set: { delegate.state.config.showMenuBarIcon = $0 }
         )) {
             DashboardMenu(updater: delegate.appUpdater)
@@ -552,10 +560,7 @@ struct TineApp: App {
     }
 }
 
-/// Must stay unconditional on `isInserted` — hiding this behind the icon's visibility
-/// breaks dashboard-opening for anyone who hides the menu-bar icon.
 private struct MenuBarLabel: View {
-    @Environment(\.openWindow) private var openWindow
     @ObservedObject var updater: AppUpdater
     private var isDev: Bool { Bundle.main.bundleIdentifier?.hasSuffix(".dev") ?? false }
     private var symbol: String {
@@ -564,10 +569,6 @@ private struct MenuBarLabel: View {
     }
     var body: some View {
         Image(systemName: symbol)
-            .onReceive(NotificationCenter.default.publisher(for: .tineOpenDashboard)) { _ in
-                openWindow(id: TineApp.dashboardID)
-                NSApp.activate(ignoringOtherApps: true)
-            }
     }
 }
 
